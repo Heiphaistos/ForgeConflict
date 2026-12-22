@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.9.0
+
+- Sécurité : le dossier ProgramData depuis lequel ForgeConflict lance ses opérations en administrateur est désormais protégé (droits réservés aux administrateurs et au système). Un fichier déposé là par un autre compte est repris en main ou supprimé avant toute exécution élevée.
+- Un lien de fichier piégé dans ce dossier est supprimé au lieu d'être suivi, même s'il est en lecture seule.
+- Si le dossier ne peut pas être protégé, l'application reste utilisable : seule l'opération concernée est refusée, avec un message clair.
+
 ## 1.4.0
 
 - Fermeture pendant une opération sur les pilotes (correction avec pnputil ou registre, point de restauration, préparation ou nettoyage de désinstallation) : la croix ou Alt+F4 affiche « Installation en cours » avec « Fermer quand même » / « Attendre » (par défaut). « Fermer quand même » masque la fenêtre ; ForgeConflict quitte seul à la fin de l'opération, qui n'est jamais coupée.
