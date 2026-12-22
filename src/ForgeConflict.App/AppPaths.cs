@@ -19,9 +19,7 @@ public static class AppPaths
     /// il doit survivre au deplacement, au renommage ou a la suppression de l'exe
     /// portable, sans quoi une machine modifiee perdrait son moyen de retour.
     /// </summary>
-    public static string JournalDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-        "ForgeConflict", "journal");
+    public static string JournalDirectory => ForgeConflict.Core.Safety.ProtectedFolder.Ensure("journal");
 
     public const long LogRotationBytes = 1_048_576;
 }

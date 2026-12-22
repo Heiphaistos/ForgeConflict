@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using ForgeConflict.Core.Logging;
+using ForgeConflict.Core.Safety;
 using Microsoft.Win32;
 
 namespace ForgeConflict.Core.Uninstall;
@@ -158,12 +159,11 @@ public sealed class BootConfiguration
     /// </summary>
     private static string WriteExitScript()
     {
-        var directory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-            "ForgeConflict");
+        // Dossier verrouille (SYSTEM + administrateurs) : le script est lance en eleve.
+        var path = Path.Combine(ProtectedFolder.Ensure(), "sortie-mode-sans-echec.bat");
 
-        Directory.CreateDirectory(directory);
-        var path = Path.Combine(directory, "sortie-mode-sans-echec.bat");
+        // Un fichier deja present peut venir d'ailleurs : on le remplace, on ne le reecrit pas.
+        if (File.Exists(path)) File.Delete(path);
 
         var content = string.Join(Environment.NewLine,
             "@echo off",
@@ -196,9 +196,7 @@ public sealed class BootConfiguration
 
         try
         {
-            var path = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-                "ForgeConflict", "sortie-mode-sans-echec.bat");
+            var path = Path.Combine(ProtectedFolder.Root, "sortie-mode-sans-echec.bat");
 
             if (File.Exists(path)) File.Delete(path);
         }

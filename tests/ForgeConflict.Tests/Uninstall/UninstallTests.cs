@@ -34,6 +34,36 @@ public sealed class UninstallStateTests
         Assert.Equal("oem113.inf", restored.TargetInfPackages.Single());
     }
 
+    [Theory]
+    [InlineData("oem1.inf", true)]
+    [InlineData("OEM113.INF", true)]
+    [InlineData("oem1.inf\n", false)]
+    [InlineData("c:\\x.inf", false)]
+    [InlineData("oem.inf", false)]
+    [InlineData("oem1.inf /force", false)]
+    public void IsValidInfName_AcceptsOnlyOemPackages(string name, bool expected) =>
+        Assert.Equal(expected, UninstallState.IsValidInfName(name));
+
+    [Theory]
+    [InlineData("nvlddmkm", true)]
+    [InlineData("AMD External Events Utility", true)]
+    [InlineData("", false)]
+    [InlineData("-x", false)]
+    [InlineData("a&b", false)]
+    public void IsValidServiceName_RejectsOddNames(string name, bool expected) =>
+        Assert.Equal(expected, UninstallState.IsValidServiceName(name));
+
+    [Fact]
+    public void FromJson_DropsInvalidTargets()
+    {
+        var json = UninstallState.Start(GpuVendor.Nvidia, ["oem1.inf", "evil.inf"], ["nvlddmkm", "a&b"]).ToJson();
+
+        var restored = UninstallState.FromJson(json)!;
+
+        Assert.Equal("oem1.inf", restored.TargetInfPackages.Single());
+        Assert.Equal("nvlddmkm", restored.TargetServices.Single());
+    }
+
     [Fact]
     public void FromJson_ReturnsNullOnCorruptedStateRatherThanThrowing()
     {

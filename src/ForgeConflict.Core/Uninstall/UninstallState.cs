@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Text.Json.Serialization;
 using ForgeConflict.Core.Inventory;
 
@@ -32,7 +33,7 @@ public enum UninstallPhase
 /// l'operation et laisserait la machine dans cet etat, sans personne pour la
 /// ramener en mode normal.
 /// </summary>
-public sealed record UninstallState(
+public sealed partial record UninstallState(
     UninstallPhase Phase,
     GpuVendor Vendor,
     DateTimeOffset StartedAt,
@@ -67,6 +68,16 @@ public sealed record UninstallState(
     /// <summary>Vrai si une operation est en cours et attend d'etre menee a son terme.</summary>
     public bool IsInProgress => Phase is not (UninstallPhase.Idle or UninstallPhase.Report);
 
+    [GeneratedRegex(@"^oem[0-9]+\.inf\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex InfPattern();
+
+    [GeneratedRegex(@"^[A-Za-z0-9_.][A-Za-z0-9_. -]{0,255}\z")]
+    private static partial Regex ServicePattern();
+
+    public static bool IsValidInfName(string? name) => name is not null && InfPattern().IsMatch(name);
+
+    public static bool IsValidServiceName(string? name) => name is not null && ServicePattern().IsMatch(name);
+
     public string ToJson() => JsonSerializer.Serialize(this, Options);
 
     public static UninstallState? FromJson(string json)
@@ -75,9 +86,18 @@ public sealed record UninstallState(
 
         try
         {
-            return JsonSerializer.Deserialize<UninstallState>(json, Options);
+            var state = JsonSerializer.Deserialize<UninstallState>(json, Options);
+            if (state is null) return null;
+
+            // Ces noms finissent en arguments de pnputil et sc : tout ce qui n'a pas la
+            // forme attendue est ecarte, jamais execute.
+            return state with
+            {
+                TargetInfPackages = state.TargetInfPackages.Where(IsValidInfName).ToList(),
+                TargetServices = state.TargetServices.Where(IsValidServiceName).ToList(),
+            };
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or ArgumentNullException)
         {
             return null;
         }
