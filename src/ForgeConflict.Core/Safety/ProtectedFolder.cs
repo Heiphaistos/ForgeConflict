@@ -58,7 +58,13 @@ public static class ProtectedFolder
             foreach (var file in info.GetFiles())
             {
                 // Lien déposé : retiré, jamais suivi. L'appli n'en crée aucun ici, quel que soit le propriétaire.
-                if (file.Attributes.HasFlag(FileAttributes.ReparsePoint)) { file.Attributes = FileAttributes.Normal; file.Delete(); continue; }
+                if (file.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    // Lecture seule seulement si la suppression l'exige : changer les attributs peut viser la cible du lien.
+                    try { file.Delete(); }
+                    catch (UnauthorizedAccessException) { file.Attributes &= ~FileAttributes.ReadOnly; file.Delete(); }
+                    continue;
+                }
                 var fo = file.GetAccessControl(AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier));
                 if (fo is SecurityIdentifier f && (f == SystemSid || f == AdminsSid)) continue;
                 var tmp = file.FullName + ".protege.tmp";
