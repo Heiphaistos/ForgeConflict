@@ -57,7 +57,8 @@ public static class ProtectedFolder
             // explicites ; le supprimer ferait perdre un etat de desinstallation legitime entre deux redemarrages.
             foreach (var file in info.GetFiles())
             {
-                if (file.Attributes.HasFlag(FileAttributes.ReparsePoint)) { file.Delete(); continue; } // lien déposé : retiré, jamais suivi
+                // Lien déposé : retiré, jamais suivi. L'appli n'en crée aucun ici, quel que soit le propriétaire.
+                if (file.Attributes.HasFlag(FileAttributes.ReparsePoint)) { file.Attributes = FileAttributes.Normal; file.Delete(); continue; }
                 var fo = file.GetAccessControl(AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier));
                 if (fo is SecurityIdentifier f && (f == SystemSid || f == AdminsSid)) continue;
                 var tmp = file.FullName + ".protege.tmp";
