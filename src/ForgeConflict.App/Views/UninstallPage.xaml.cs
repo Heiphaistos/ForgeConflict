@@ -13,7 +13,7 @@ public partial class UninstallPage : Page
 {
     private readonly ShellViewModel _viewModel;
     private readonly ILog _log;
-    private readonly DriverUninstaller _uninstaller;
+    private readonly DriverUninstaller? _uninstaller; // null : dossier de travail non protegeable, page desactivee
 
     public UninstallPage(ShellViewModel viewModel, ILog log)
     {
@@ -22,18 +22,33 @@ public partial class UninstallPage : Page
 
         _viewModel = viewModel;
         _log = log;
-        _uninstaller = new DriverUninstaller(
-            Path.Combine(AppPaths.JournalDirectory, "uninstall.json"),
-            new BootConfiguration(log),
-            log);
+        string? refus = null;
+        try
+        {
+            _uninstaller = new DriverUninstaller(
+                Path.Combine(AppPaths.JournalDirectory, "uninstall.json"),
+                new BootConfiguration(log),
+                log);
+        }
+        catch (IOException ex)
+        {
+            refus = ex.Message;
+            log.Write(LogLevel.Error, "desinstallation indisponible : " + ex.Message);
+        }
 
         InitializeComponent();
+        if (refus is not null)
+        {
+            Etat.Text = "Desinstallation indisponible : " + refus;
+            IsEnabled = false;
+            return;
+        }
         Refresh();
     }
 
     private void Refresh()
     {
-        var pending = _uninstaller.Load();
+        var pending = _uninstaller!.Load();
 
         if (pending is { IsInProgress: true })
         {
@@ -119,10 +134,10 @@ public partial class UninstallPage : Page
         }
 
         var state = UninstallState.Start(vendor, packages, services);
-        _uninstaller.Save(state);
+        _uninstaller!.Save(state);
 
         var prepared = await RunTrackedAsync($"La preparation de la desinstallation du pilote {vendor}",
-            () => _uninstaller.Prepare(state));
+            () => _uninstaller!.Prepare(state));
 
         if (prepared.Failures.Count > 0)
         {
@@ -141,7 +156,7 @@ public partial class UninstallPage : Page
 
     private async void OnResume(object sender, RoutedEventArgs e)
     {
-        var state = _uninstaller.Load();
+        var state = _uninstaller!.Load();
         if (state is null) return;
 
         if (!BootConfiguration.IsInSafeMode() && state.Phase == UninstallPhase.SafeModeBooting)
@@ -152,7 +167,7 @@ public partial class UninstallPage : Page
         }
 
         var report = await RunTrackedAsync($"Le nettoyage du pilote {state.Vendor}",
-            () => _uninstaller.Finish(_uninstaller.Clean(state)));
+            () => _uninstaller!.Finish(_uninstaller!.Clean(state)));
 
         Etat.Text = $"Nettoyage termine : {report.RemovedItems.Count} element(s) retire(s), " +
                     $"{report.Failures.Count} echec(s). Redemarrez pour revenir au mode normal, " +
@@ -166,7 +181,7 @@ public partial class UninstallPage : Page
         var boot = new BootConfiguration(_log);
         boot.ExitSafeMode();
         boot.DisarmSafeModeExit();
-        _uninstaller.Clear();
+        _uninstaller!.Clear();
 
         Etat.Text = "Desinstallation abandonnee. La machine redemarrera en mode normal.";
         Refresh();

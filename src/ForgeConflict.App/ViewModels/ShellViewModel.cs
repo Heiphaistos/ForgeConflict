@@ -95,8 +95,16 @@ public sealed partial class ShellViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(remediation);
         ArgumentNullException.ThrowIfNull(snapshot);
 
+        string journal;
+        try { journal = AppPaths.JournalDirectory; }
+        catch (System.IO.IOException ex)
+        {
+            _log.Write(LogLevel.Error, "journal indisponible : " + ex.Message);
+            return new RemediationResult(RemediationOutcome.Echouee, "Correction impossible : " + ex.Message);
+        }
+
         var service = new RemediationService(
-            new FileTransactionStore(AppPaths.JournalDirectory),
+            new FileTransactionStore(journal),
             RemediationService.BuildApplier(_log),
             _log,
             new SystemRestorePoint(_log));

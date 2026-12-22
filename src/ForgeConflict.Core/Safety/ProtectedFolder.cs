@@ -51,6 +51,19 @@ public static class ProtectedFolder
             owner = info.GetAccessControl(AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier));
             if (owner is not SecurityIdentifier final || (final != SystemSid && final != AdminsSid))
                 throw new IOException("proprietaire inattendu");
+
+            // Fichiers deja presents : recrees (contenu garde, relu et valide ensuite) pour qu'ils n'heritent que des
+            // droits du dossier verrouille. Un fichier depose par un autre compte pouvait garder des droits d'ecriture
+            // explicites ; le supprimer ferait perdre un etat de desinstallation legitime entre deux redemarrages.
+            foreach (var file in info.GetFiles())
+            {
+                var fo = file.GetAccessControl(AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier));
+                if (fo is SecurityIdentifier f && (f == SystemSid || f == AdminsSid)) continue;
+                var tmp = file.FullName + ".protege.tmp";
+                File.WriteAllBytes(tmp, File.ReadAllBytes(file.FullName)); // nouveau fichier : droits du dossier
+                file.Attributes = FileAttributes.Normal;
+                File.Move(tmp, file.FullName, overwrite: true);            // remplacement d'un bloc, rien de perdu
+            }
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or InvalidOperationException
                                        or System.Security.SecurityException)
